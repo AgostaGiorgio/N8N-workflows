@@ -1,48 +1,54 @@
 # MyInves n8n Workflow
 
-This repository contains the n8n workflow for **[MyInves](https://github.com/AgostaGiorgio/MyInves)**, a platform designed to track and manage personal net worth. The workflow automates the collection of asset prices and exchange rates, ensuring the system always has up-to-date valuations while maintaining a historical snapshot of the portfolio's performance.
+n8n workflow for **[MyInves](https://github.com/AgostaGiorgio/MyInves)**. It preserves periodic portfolio snapshots and refreshes market prices and exchange rates in PostgreSQL.
 
-## Overview
+## Schedule
 
-The workflow performs two primary functions:
-1.  **Portfolio Snapshotting:** Before updating with new data, it calculates and saves a "snapshot" of the current asset values and total portfolio value into history tables.
-2.  **Automated Data Fetching:** It retrieves the latest prices for specific assets and exchange rates from external APIs and stores them in the database.
+The workflow runs at **12:00 on the 3rd and 17th of each month** through the cron expression `0 0 12 3,17 * *`. No workflow-specific timezone is set, so it uses the n8n instance default timezone.
 
-## Workflow Logic
+## Workflow logic
 
-### 1. Snapshot Phase (History Preservation)
-To ensure a clean and readable history, the workflow first processes the existing "latest" data:
-- **Calculate Snapshot:** Runs a complex SQL query to determine the current value in EUR of all assets by combining the latest quantities (`asset_readings`), the latest prices (`asset_prices`), and the latest exchange rates (`exchange_rates`).
-- **Save Asset History:** Records the individual value of each asset in the `assets_history` table.
-- **Save Portfolio History:** Aggregates all asset values to save a single total portfolio value entry in the `portfolio_history` table.
+### 1. Portfolio snapshot
 
-### 2. Update Phase (Data Fetching)
-Once the snapshot is secured, the workflow fetches fresh data:
-- **Asset Prices:** Fetches the real-time price for **IWDA** (via EODHD API) and **Gold** (via MetalPriceAPI).
-- **Exchange Rates:** Fetches current rates for **AED** (United Arab Emirates Dirham) and **USD** (US Dollar) against the **EUR**.
-- **Database Update:** Maps the fetched prices back to their respective internal IDs and inserts new records into the `asset_prices` and `exchange_rates` tables.
+Before inserting new market data, the workflow calculates current values in EUR using:
 
-## Tracked Assets & Currencies
-- **IWDA.AS:** iShares Core MSCI World UCITS ETF.
-- **XAU (Gold):** Calculated per gram from market rates.
-- **USD:** US Dollar to Euro exchange rate.
-- **AED:** UAE Dirham to Euro exchange rate.
+- asset quantities from `asset_readings`;
+- latest prices from `asset_prices`;
+- exchange rates from `exchange_rates`.
 
-## Database Schema Requirements
-The workflow interacts with a PostgreSQL database (`MYINVES_Postgres`) and expects the following tables:
-- `assets`: Stores asset metadata (ID, Name, Currency).
-- `asset_prices`: Stores historical price points for assets.
-- `exchange_rates`: Stores historical exchange rates to EUR.
-- `asset_readings`: Stores the quantity of assets held at specific times.
-- `assets_history`: Stores the calculated value of assets at snapshot time.
-- `portfolio_history`: Stores the total value of the entire portfolio over time.
+It writes individual values to `assets_history` and the aggregate portfolio value to `portfolio_history`.
 
-## Configuration
-- **Triggers:** The workflow is configured to run automatically via Schedule Triggers.
-- **Credentials:** Requires configured credentials for:
-    - **PostgreSQL:** Access to the `MYINVES` database.
-    - **HTTP Request (EODHD):** API token for fetching stock/ETF data.
-    - **HTTP Request (MetalPriceAPI):** API key for fetching precious metal and currency rates.
+The `save portfolio history` node is configured to continue through its regular output on error, so a failure in that specific save operation does not necessarily stop the following update phase.
 
----
-*Part of the MyInves Net Worth Tracker project.*
+### 2. Market-data update
+
+The workflow retrieves and stores:
+
+- **IWDA.AS**, **EMIM.AS** and **VWCG.XETRA** through EODHD;
+- **XAU (Gold)**, converted to a per-gram price, through MetalPriceAPI;
+- **AED** and **USD** exchange rates against EUR.
+
+It maps external symbols to the internal assets named `IWDA`, `EMIM`, `VWCG` and `GOLD`, then inserts new records into `asset_prices` and `exchange_rates`.
+
+## Required configuration
+
+After importing:
+
+1. Attach the **PostgreSQL** credential for the MyInves database.
+2. Fill the empty `api_token` query parameter in `get IWDA`, `get EMIM` and `get VWCG` with your EODHD token.
+3. Fill the empty `api_key` query parameter in `get AED, XAU, USD` with your MetalPriceAPI key.
+
+The exported workflow intentionally keeps those values as **empty strings**. If you enter real tokens in the n8n nodes, export the workflow without committing those values again.
+
+## Database prerequisites
+
+The workflow does not provision the schema. These tables must already exist:
+
+- `assets`;
+- `asset_prices`;
+- `exchange_rates`;
+- `asset_readings`;
+- `assets_history`;
+- `portfolio_history`.
+
+Asset rows must use the exact names expected by the mapping logic. `asset_readings` data is also required for assets to appear in portfolio snapshots.

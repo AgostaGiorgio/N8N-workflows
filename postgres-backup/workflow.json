@@ -1,0 +1,764 @@
+{
+  "name": "PostgreSQL Daily Backup to Drive",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -3920,
+        1120
+      ],
+      "id": "2e02828c-8d9a-4e6c-80d7-cd148f6fdcbf",
+      "name": "Every day at midnight Dubai"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -3920,
+        1280
+      ],
+      "id": "cb6b1fb2-00f2-4b06-a452-08e9b82a0031",
+      "name": "Manual Test"
+    },
+    {
+      "parameters": {
+        "jsCode": "const databases = ['mtrack', 'myinves', 'incubator', 'cescalab'];\nconst executionId = $execution.id;\nconst timestamp = $now.setZone('Asia/Dubai').toFormat('yyyy-LL-dd_HH-mm-ss');\nconst localDirectory = `/data/shared/backups/${executionId}`;\n\nreturn databases.map((database) => {\n  const jobName = `pg-dump-${database}-${executionId}`\n    .toLowerCase()\n    .replace(/[^a-z0-9-]/g, '-')\n    .replace(/-+/g, '-')\n    .replace(/^-|-$/g, '')\n    .slice(0, 63)\n    .replace(/-$/, '');\n\n  return {\n    json: {\n      database,\n      executionId,\n      timestamp,\n      jobName,\n      localDirectory,\n      localFilePath: `${localDirectory}/${database}.dump`,\n      driveFileName: `${database}_${timestamp}.dump`,\n    },\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3472,
+        1200
+      ],
+      "id": "6240d710-052c-4e1f-a891-8b811bb5f26c",
+      "name": "Build Backup Items"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -3232,
+        1200
+      ],
+      "id": "1ba562d3-c318-4af1-8b78-5e3f0dc63c38",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  json: {\n    ...$json,\n    deadlineEpoch: Date.now() + 60 * 60 * 1000,\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2992,
+        1360
+      ],
+      "id": "e4efb74e-8ca7-4efc-b352-6021053f5996",
+      "name": "Prepare Job Context"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://kubernetes.default.svc/apis/batch/v1/namespaces/n8n/jobs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Kubernetes token').first().json.stdout }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/yaml",
+        "body": "=apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: \"{{ $json.jobName }}\"\n  namespace: n8n\n  labels:\n    app.kubernetes.io/name: postgres-backup\n    app.kubernetes.io/managed-by: n8n\nspec:\n  ttlSecondsAfterFinished: 3600\n  backoffLimit: 0\n  activeDeadlineSeconds: 3600\n  template:\n    metadata:\n      labels:\n        app.kubernetes.io/name: postgres-backup\n    spec:\n      restartPolicy: Never\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n      containers:\n        - name: pg-dump\n          image: postgres:15\n          imagePullPolicy: IfNotPresent\n          command: [\"/bin/sh\", \"-c\"]\n          args:\n            - |\n              set -eu\n              tmp=\"${OUTPUT_FILE}.tmp\"\n              checksum=\"${OUTPUT_FILE}.sha256\"\n              trap 'rm -f \"$tmp\" \"${checksum}.tmp\"' EXIT\n              mkdir -p \"$(dirname \"$OUTPUT_FILE\")\"\n              rm -f \"$OUTPUT_FILE\" \"$checksum\"\n              pg_dump --no-password --format=custom --compress=6 --host=\"$PGHOST\" --port=\"$PGPORT\" --username=\"$PGUSER\" --file=\"$tmp\" \"$PGDATABASE\"\n              test -s \"$tmp\"\n              pg_restore --list \"$tmp\" >/dev/null\n              mv \"$tmp\" \"$OUTPUT_FILE\"\n              sha256sum \"$OUTPUT_FILE\" > \"${checksum}.tmp\"\n              mv \"${checksum}.tmp\" \"$checksum\"\n              trap - EXIT\n              printf 'Backup created: %s\\n' \"$OUTPUT_FILE\"\n          env:\n            - name: PGHOST\n              value: postgresql.postgres.svc.cluster.local\n            - name: PGPORT\n              value: \"5432\"\n            - name: PGDATABASE\n              value: \"{{ $json.database }}\"\n            - name: PGUSER\n              valueFrom:\n                secretKeyRef:\n                  name: n8n-postgres-backup\n                  key: PGUSER\n            - name: PGPASSWORD\n              valueFrom:\n                secretKeyRef:\n                  name: n8n-postgres-backup\n                  key: PGPASSWORD\n            - name: OUTPUT_FILE\n              value: \"{{ $json.localFilePath }}\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 256Mi\n            limits:\n              cpu: \"1\"\n              memory: 1Gi\n          volumeMounts:\n            - name: shared\n              mountPath: /data/shared\n      volumes:\n        - name: shared\n          persistentVolumeClaim:\n            claimName: n8n-shared-pvc",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2752,
+        1360
+      ],
+      "id": "d7cf854d-5b75-4320-afb2-db3d9dbd56bf",
+      "name": "Create Kubernetes Job",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const context = $('Prepare Job Context').last().json;\nconst response = $json;\nconst errorText = (value) => {\n  if (!value) return '';\n  if (typeof value === 'string') return value;\n  return value.message || JSON.stringify(value).slice(0, 4000);\n};\n\nreturn {\n  json: {\n    ...context,\n    jobName: context.jobName,\n    jobUid: response.metadata && response.metadata.uid ? response.metadata.uid : '',\n    jobCreationError: errorText(response.error),\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2512,
+        1360
+      ],
+      "id": "1cf1f0fd-87de-4819-a23e-b8935319f3df",
+      "name": "Save Job Context"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -2032,
+        1520
+      ],
+      "id": "0ae2ba4d-8a15-466e-941e-186f1e3b63f5",
+      "name": "Wait 10 Seconds",
+      "webhookId": "33d40c05-12fe-4211-9163-c7a83fd886ba"
+    },
+    {
+      "parameters": {
+        "url": "=https://kubernetes.default.svc/apis/batch/v1/namespaces/n8n/jobs/{{ $('Save Job Context').last().json.jobName }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Kubernetes token').first().json.stdout }}"
+            }
+          ]
+        },
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1792,
+        1520
+      ],
+      "id": "7c62cceb-c69f-4ad6-b742-a327bd0715b5",
+      "name": "Get Kubernetes Job",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const context = $('Save Job Context').last().json;\nconst response = $json;\nconst status = response.status || {};\nconst conditions = Array.isArray(status.conditions) ? status.conditions : [];\nconst errorText = (value) => {\n  if (!value) return '';\n  if (typeof value === 'string') return value;\n  return value.message || JSON.stringify(value).slice(0, 4000);\n};\n\nlet state = 'running';\nlet jobError = '';\nlet statusWarning = '';\n\nif (response.error) {\n  statusWarning = errorText(response.error);\n  const errorStatusCode = Number(\n    response.error.statusCode ||\n    response.error.httpCode ||\n    (response.error.response && response.error.response.status) ||\n    response.statusCode ||\n    0\n  );\n  const notFound = errorStatusCode === 404 || /\\b404\\b|not found/i.test(statusWarning);\n\n  if (notFound) {\n    state = 'not_found';\n    jobError = [context.jobCreationError, statusWarning].filter(Boolean).join(' | ') || 'Kubernetes Job was not found after the creation request';\n  } else if (Date.now() >= context.deadlineEpoch) {\n    state = 'status_error';\n    jobError = `Unable to read Job status before the deadline: ${statusWarning}`;\n  }\n} else {\n  const complete = conditions.find((condition) => condition.type === 'Complete' && condition.status === 'True');\n  const failed = conditions.find((condition) => condition.type === 'Failed' && condition.status === 'True');\n\n  if (Number(status.succeeded || 0) > 0 || complete) {\n    state = 'success';\n  } else if (failed) {\n    state = 'failed';\n    jobError = failed.message || failed.reason || 'Kubernetes Job failed';\n  } else if (Date.now() >= context.deadlineEpoch) {\n    state = 'timeout';\n    jobError = 'Timed out while waiting for the Kubernetes Job';\n  }\n}\n\nreturn {\n  json: {\n    ...context,\n    state,\n    jobError,\n    statusWarning,\n    activePods: Number(status.active || 0),\n    succeededPods: Number(status.succeeded || 0),\n    failedPods: Number(status.failed || 0),\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1552,
+        1520
+      ],
+      "id": "a5f12c33-ab37-4e0c-8cc1-168e240ac479",
+      "name": "Evaluate Job Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "job-succeeded-condition",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1312,
+        1520
+      ],
+      "id": "48f9c3e2-af70-4b32-b373-aa74ceba9fd7",
+      "name": "Job Succeeded?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "job-running-condition",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "running",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1072,
+        1680
+      ],
+      "id": "9dfeda51-6350-4029-b4d5-aaf92a685868",
+      "name": "Job Still Running?"
+    },
+    {
+      "parameters": {
+        "fileSelector": "={{ $json.localFilePath }}",
+        "options": {
+          "fileName": "={{ $json.driveFileName }}",
+          "mimeType": "application/octet-stream",
+          "dataPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1072,
+        1280
+      ],
+      "id": "a5ab7941-1045-4e32-ab9f-bf245f268663",
+      "name": "Read Dump From Disk",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "dump-read-condition",
+              "leftValue": "={{ $binary.data ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -832,
+        1280
+      ],
+      "id": "f944fb54-dea5-49b1-b99f-748b7a51aa71",
+      "name": "Dump Read?"
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Evaluate Job Status').last().json.driveFileName }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1fqynjYn3LUynaoK7b6n0IZgeiz0xraae",
+          "mode": "list",
+          "cachedResultName": "homelab-backups",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1fqynjYn3LUynaoK7b6n0IZgeiz0xraae"
+        },
+        "options": {
+          "simplifyOutput": true
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -592,
+        1280
+      ],
+      "id": "f56473df-2e89-46ee-ab8a-84a93a206d54",
+      "name": "Upload to Google Drive",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "pSuT59cbKPjTYXWj",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "drive-upload-condition",
+              "leftValue": "={{ $json.id ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -352,
+        1280
+      ],
+      "id": "86c857e5-2af5-4527-b10e-5188e4281a42",
+      "name": "Drive Upload Succeeded?"
+    },
+    {
+      "parameters": {
+        "executeOnce": false,
+        "command": "=rm -f \"{{ $('Evaluate Job Status').last().json.localFilePath }}\" \"{{ $('Evaluate Job Status').last().json.localFilePath }}.sha256\" && (rmdir \"{{ $('Evaluate Job Status').last().json.localDirectory }}\" 2>/dev/null || true)"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        1280
+      ],
+      "id": "5f04d385-d876-4bd6-9c40-a5c17be1cea3",
+      "name": "Cleanup Local Dump",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const context = $('Evaluate Job Status').last().json;\nconst upload = $('Upload to Google Drive').last().json;\nconst cleanup = $json;\nconst errorText = (value) => {\n  if (!value) return '';\n  if (typeof value === 'string') return value;\n  return value.message || JSON.stringify(value).slice(0, 4000);\n};\nconst cleanupWarning = errorText(cleanup.error);\n\nreturn {\n  json: {\n    executionId: context.executionId,\n    database: context.database,\n    status: 'success',\n    stage: 'completed',\n    fileName: context.driveFileName,\n    driveFileId: upload.id,\n    jobName: context.jobName,\n    creationWarning: context.jobCreationError,\n    localCleanup: cleanupWarning ? 'warning' : 'ok',\n    cleanupWarning,\n    error: '',\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        1280
+      ],
+      "id": "91598f6e-6389-49f8-9f99-5fd544bbc2d1",
+      "name": "Record Success"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const context = $json;\n\nreturn {\n  json: {\n    executionId: context.executionId,\n    database: context.database,\n    status: 'failed',\n    stage: `job_${context.state}`,\n    fileName: context.driveFileName,\n    localFilePath: context.localFilePath,\n    jobName: context.jobName,\n    error: context.jobError || 'Kubernetes Job did not complete successfully',\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -832,
+        1840
+      ],
+      "id": "09ae9c60-dbca-4572-be2d-b2025dcfb2fc",
+      "name": "Record Job Failure"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const context = $('Evaluate Job Status').last().json;\nconst response = $json;\nconst errorText = (value) => {\n  if (!value) return '';\n  if (typeof value === 'string') return value;\n  return value.message || JSON.stringify(value).slice(0, 4000);\n};\n\nreturn {\n  json: {\n    executionId: context.executionId,\n    database: context.database,\n    status: 'failed',\n    stage: 'read_dump',\n    fileName: context.driveFileName,\n    localFilePath: context.localFilePath,\n    jobName: context.jobName,\n    error: errorText(response.error) || 'Dump file was not found or could not be read',\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -592,
+        1600
+      ],
+      "id": "111f67c5-7b0a-41c0-98da-30c31f5584f3",
+      "name": "Record Read Failure"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const context = $('Evaluate Job Status').last().json;\nconst response = $json;\nconst errorText = (value) => {\n  if (!value) return '';\n  if (typeof value === 'string') return value;\n  return value.message || JSON.stringify(value).slice(0, 4000);\n};\n\nreturn {\n  json: {\n    executionId: context.executionId,\n    database: context.database,\n    status: 'failed',\n    stage: 'drive_upload',\n    fileName: context.driveFileName,\n    localFilePath: context.localFilePath,\n    jobName: context.jobName,\n    error: errorText(response.error) || 'Google Drive did not return an uploaded file ID',\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        1600
+      ],
+      "id": "78ad09cc-9a61-4659-b2d0-27277243a106",
+      "name": "Record Drive Failure"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all().map((item) => item.json);\nconst successful = results.filter((result) => result.status === 'success').length;\nconst failed = results.filter((result) => result.status === 'failed').length;\n\nreturn [{\n  json: {\n    executionId: $execution.id,\n    completedAt: $now.setZone('Asia/Dubai').toISO(),\n    total: results.length,\n    successful,\n    failed,\n    overallStatus: failed === 0 ? 'success' : 'completed_with_errors',\n    results,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2992,
+        960
+      ],
+      "id": "08fed1ce-7f6f-4a52-96ae-72d25e310e1a",
+      "name": "Summarize Results"
+    },
+    {
+      "parameters": {
+        "command": "cat /var/run/secrets/kubernetes.io/serviceaccount/token "
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -3680,
+        1200
+      ],
+      "id": "6d2c4a59-0137-4a4d-873c-080fb0400cd7",
+      "name": "Kubernetes token"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every day at midnight Dubai": {
+      "main": [
+        [
+          {
+            "node": "Kubernetes token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test": {
+      "main": [
+        [
+          {
+            "node": "Kubernetes token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Backup Items": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Summarize Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Job Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Job Context": {
+      "main": [
+        [
+          {
+            "node": "Create Kubernetes Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Kubernetes Job": {
+      "main": [
+        [
+          {
+            "node": "Save Job Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Job Context": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Kubernetes Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Kubernetes Job": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Job Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Job Status": {
+      "main": [
+        [
+          {
+            "node": "Job Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Read Dump From Disk",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Job Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Job Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dump From Disk": {
+      "main": [
+        [
+          {
+            "node": "Dump Read?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dump Read?": {
+      "main": [
+        [
+          {
+            "node": "Upload to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Read Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Drive Upload Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive Upload Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Cleanup Local Dump",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Drive Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cleanup Local Dump": {
+      "main": [
+        [
+          {
+            "node": "Record Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Success": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Job Failure": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Read Failure": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Drive Failure": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kubernetes token": {
+      "main": [
+        [
+          {
+            "node": "Build Backup Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "49e51788-5c44-432e-961c-083bf8f310b7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9dee3f7e1f21e37827f81b53f114e0a9add17e2051f68706e2bb915dde28e651"
+  },
+  "id": "_k61lE5clh2HUPYiaVGUV",
+  "tags": []
+}

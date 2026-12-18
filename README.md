@@ -1,47 +1,51 @@
 # N8N Workflows
 
-A centralized repository for managing, versioning, and documenting all my **N8N** automation workflows.
+Centralized repository for versioning and documenting the n8n workflows used in my homelab.
 
-## 📌 Project Overview
+## Repository layout
 
-The goal of this repository is to maintain a single source of truth for my automations. By storing workflows as JSON files, I can leverage Git for version control, track changes over time, and ensure I have a reliable backup of my logic outside of the N8N instance.
+Each automation has a dedicated directory containing its exported workflow and setup notes:
 
-## 📂 Repository Structure
+| Directory | Workflow | Main purpose |
+|---|---|---|
+| `incubator/` | Incubator | AI-assisted project pipeline orchestrated through Kubernetes Jobs |
+| `mtrack/` | MTrack | Expense ingestion, reconciliation and Telegram reports |
+| `myinves/` | MyInves | Portfolio snapshots and scheduled market-data updates |
+| `postgres-backup/` | PostgreSQL Daily Backup to Drive | Daily PostgreSQL dumps uploaded to Google Drive |
 
-The project follows a modular structure where each workflow or automation group has its own dedicated directory:
+`wow.json` is the optional workflow-of-workflows importer. `LICENSE` and this file are the only other root-level project files.
 
-```text
-.
-├── LICENSE              # Project license
-├── README.md            # Main documentation (this file)
-├── wow.json             # WOW (Workflow-of-Workflows) - The main loader
-├── project_name_1/      # Directory for a specific workflow
-│   ├── README.md        # Specific details, triggers, and requirements
-│   └── workflow.json    # The exported n8n workflow file
-└── project_name_2/
-    ├── README.md
-    └── workflow.json
-```
+## Manual import
 
-## 🚀 Usage Guide
+1. Open the workflow directory and read its `README.md` first.
+2. Import its `workflow.json` into n8n.
+3. Review environment-specific settings such as hosts, schedules, folders and destination identifiers.
+4. Create or re-link the required credentials. Exports can retain credential **names and IDs**, but not the reusable credential configuration itself; IDs from another n8n instance normally need to be remapped.
+5. Test manually before activating the workflow.
 
-### 🤖 The WOW (Workflow-of-Workflows) Way (Recommended)
-The `wow.json` file is a special workflow designed to automate the setup of this entire repository in your n8n instance.
+Several exports are marked active to reflect their production state. Importing them does not replace the setup and validation steps above.
 
-1. Import `wow.json` into your n8n instance.
-2. Configure your **GitHub** and **n8n API** credentials in the respective nodes.
-3. Execute the workflow.
-4. It will automatically scan this repository, find all `workflow.json` files, and create them in your instance.
+## WOW importer
 
-### Manual Import
-1. Create a new workflow in your n8n instance.
-2. Drag and drop the `workflow.json` file onto the canvas, or use the **"Import from File"** option in the menu.
-3. **Note:** You will need to re-link your local **Credentials**, as they are not included in the JSON export for security reasons.
+`wow.json` is an **inactive, manually triggered bootstrap importer**, not a synchronization mechanism. It:
 
-## 🔒 Security & Best Practices
+1. Lists root-level entries in the hard-coded `AgostaGiorgio/N8N-workflows` GitHub repository.
+2. Keeps directories and retrieves `<directory>/workflow.json` from each one.
+3. Base64-decodes the export and calls the n8n **Create workflow** operation.
 
-* **Sensitive Data:** n8n does NOT export credentials (API keys, passwords) within the JSON. However, please double-check that no sensitive hardcoded strings (like specific IDs or personal emails) are present before pushing to a public repository.
-* **Environment Variables:** Use n8n expressions and environment variables to keep workflows generic and portable.
+It does not recursively scan directories, update existing workflows, detect duplicates, activate workflows or configure credentials. Running it repeatedly can create duplicates. It requires:
 
----
-*Generated for my n8n Home Lab setup.*
+- a GitHub credential with repository-content read access;
+- an n8n API credential with permission to create workflows.
+
+## Security and export hygiene
+
+Before committing or sharing an export:
+
+- Remove pinned execution data (`pinData`): it can contain request headers, IP addresses, personal data, database results and confidential prompts.
+- Keep API keys, passwords and tokens in n8n credentials or Kubernetes Secrets, never in HTTP parameters, URLs, Code nodes or Job arguments.
+- Check webhook authentication and authorization separately; a workflow can contain no embedded secret and still expose an unprotected endpoint.
+- Review hard-coded chat IDs, folder IDs, internal hostnames, webhook IDs and instance metadata. They are not API keys, but can still be private information.
+- If a real secret was committed or shared, remove it from the export **and rotate it**; deleting the current value does not revoke it or remove earlier copies.
+
+The current exports use empty placeholders, credential references, dynamic token retrieval or Kubernetes `secretKeyRef` entries instead of embedded reusable secrets. Credential IDs and environment-specific resource identifiers are retained where required by the workflow.

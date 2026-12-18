@@ -23,7 +23,7 @@
       "typeVersion": 4.4,
       "position": [
         -48,
-        -320
+        -448
       ],
       "id": "88ee9431-6f20-4933-8c86-8dfaf9240fef",
       "name": "get IWDA"
@@ -54,7 +54,7 @@
       "typeVersion": 4.4,
       "position": [
         -48,
-        64
+        368
       ],
       "id": "c645c85d-58b2-471a-b46f-8a0f04255191",
       "name": "get AED, XAU, USD"
@@ -69,7 +69,7 @@
       "typeVersion": 3.4,
       "position": [
         176,
-        -320
+        -448
       ],
       "id": "9cd82e79-54be-4ec9-8de2-59f3320a6253",
       "name": "IWDA"
@@ -84,7 +84,7 @@
       "typeVersion": 3.4,
       "position": [
         176,
-        -128
+        128
       ],
       "id": "aa168bc4-98b1-462d-978a-259e0eb0a90a",
       "name": "Gold"
@@ -99,7 +99,7 @@
       "typeVersion": 3.4,
       "position": [
         176,
-        64
+        320
       ],
       "id": "a4c03f89-f21d-47a9-9d8c-09a3da3a4092",
       "name": "Dirham"
@@ -114,18 +114,20 @@
       "typeVersion": 3.4,
       "position": [
         176,
-        256
+        512
       ],
       "id": "b8a1ac73-bca6-40b1-8a91-ce26e59e1457",
       "name": "Dollar"
     },
     {
-      "parameters": {},
+      "parameters": {
+        "numberInputs": 4
+      },
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
         400,
-        -224
+        -192
       ],
       "id": "f4a60b90-8007-47eb-82e5-c5992a5c5fa0",
       "name": "Assets"
@@ -136,7 +138,7 @@
       "typeVersion": 3.2,
       "position": [
         400,
-        160
+        464
       ],
       "id": "e320bdff-3fc0-4215-8a04-7de3743018a3",
       "name": "Currencies"
@@ -210,7 +212,7 @@
       "typeVersion": 2.6,
       "position": [
         1072,
-        -320
+        -336
       ],
       "id": "fa60c18f-0b1a-4990-b459-d38b1e70055d",
       "name": "insert Asset",
@@ -231,7 +233,7 @@
       "typeVersion": 2.6,
       "position": [
         -48,
-        -512
+        -608
       ],
       "id": "af15f5b1-d17e-429b-b60e-7150dfb1ba87",
       "name": "get Assets id",
@@ -252,7 +254,7 @@
       "typeVersion": 3.2,
       "position": [
         624,
-        -320
+        -336
       ],
       "id": "f22152e4-4de9-40a9-81aa-51528d779649",
       "name": "Merge"
@@ -285,7 +287,7 @@
       "typeVersion": 2.3,
       "position": [
         848,
-        -320
+        -336
       ],
       "id": "e2514a9a-e2f9-4159-98a8-1582a9bc38e2",
       "name": "Filter"
@@ -377,7 +379,7 @@
       "typeVersion": 2.6,
       "position": [
         624,
-        160
+        464
       ],
       "id": "0b2dfc2d-dc78-40d1-8660-504d7ad6b3cb",
       "name": "insert Currency",
@@ -403,7 +405,7 @@
       "typeVersion": 1.3,
       "position": [
         -1392,
-        -560
+        -224
       ],
       "id": "d6996d09-9e4b-4706-88bb-f4f07f9a9a94",
       "name": "Schedule Trigger"
@@ -418,7 +420,7 @@
       "typeVersion": 2.6,
       "position": [
         -1168,
-        -560
+        -224
       ],
       "id": "9030963b-19d7-42c1-93d2-37b715d97895",
       "name": "get assets snapshot",
@@ -489,7 +491,7 @@
       "typeVersion": 2.6,
       "position": [
         -944,
-        -560
+        -224
       ],
       "id": "4f679580-db07-4a6b-8972-ddfbac93db3f",
       "name": "save asset history",
@@ -524,7 +526,7 @@
       "typeVersion": 3.4,
       "position": [
         -720,
-        -560
+        -224
       ],
       "id": "659f208c-12ee-4923-94dc-ebaa812fb28b",
       "name": "convert"
@@ -549,7 +551,7 @@
       "typeVersion": 1.1,
       "position": [
         -496,
-        -560
+        -224
       ],
       "id": "5180d3cb-17dc-4ad2-bd16-6c75e8e81e1a",
       "name": "sum"
@@ -604,7 +606,7 @@
       "typeVersion": 2.6,
       "position": [
         -272,
-        -560
+        -224
       ],
       "id": "b62c5fdc-3a65-4127-bce5-a776c8aae9ee",
       "name": "save portfolio history",
@@ -616,6 +618,90 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://eodhd.com/api/real-time/EMIM.AS",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_token",
+              "value": ""
+            },
+            {
+              "name": "fmt",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        0,
+        -224
+      ],
+      "id": "800f12f3-ee9d-4c78-a81d-ce9f94b8da1d",
+      "name": "get EMIM"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=\n    {\n      \"asset\": \"EMIM\",\n      \"price\": {{ $json.close.toFixed(4) }}\n    }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        176,
+        -256
+      ],
+      "id": "1fbfb23e-4170-4439-87b8-b408fc8fa149",
+      "name": "EMIM"
+    },
+    {
+      "parameters": {
+        "url": "https://eodhd.com/api/real-time/VWCG.XETRA",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_token",
+              "value": ""
+            },
+            {
+              "name": "fmt",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -16,
+        -48
+      ],
+      "id": "97900aa8-ec9b-449f-9394-69de81467096",
+      "name": "get VWCG"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=\n    {\n      \"asset\": \"VWCG\",\n      \"price\": {{ $json.close.toFixed(4) }}\n    }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        176,
+        -64
+      ],
+      "id": "58b06cf7-ab95-438a-a386-f2949292c3c5",
+      "name": "VWCG"
     }
   ],
   "pinData": {},
@@ -658,7 +744,7 @@
           {
             "node": "Assets",
             "type": "main",
-            "index": 1
+            "index": 3
           }
         ]
       ]
@@ -823,6 +909,60 @@
             "node": "get AED, XAU, USD",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "get EMIM",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "get VWCG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get EMIM": {
+      "main": [
+        [
+          {
+            "node": "EMIM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EMIM": {
+      "main": [
+        [
+          {
+            "node": "Assets",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "get VWCG": {
+      "main": [
+        [
+          {
+            "node": "VWCG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VWCG": {
+      "main": [
+        [
+          {
+            "node": "Assets",
+            "type": "main",
+            "index": 2
           }
         ]
       ]
@@ -834,7 +974,7 @@
     "binaryMode": "separate",
     "availableInMCP": false
   },
-  "versionId": "22e62bf4-5180-4b47-b765-29a6c4f77823",
+  "versionId": "b45492f1-e5a6-49c5-90f2-45f2e2b67e63",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "9dee3f7e1f21e37827f81b53f114e0a9add17e2051f68706e2bb915dde28e651"

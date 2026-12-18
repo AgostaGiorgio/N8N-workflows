@@ -12,7 +12,7 @@
       "typeVersion": 1,
       "position": [
         -448,
-        336
+        304
       ],
       "id": "ea230b90-6a31-4d2d-af00-dbd63f49f42d",
       "name": "Aggregate"
@@ -27,7 +27,7 @@
       "typeVersion": 2.6,
       "position": [
         -672,
-        336
+        304
       ],
       "id": "22484014-7acd-46ad-8e32-a75341b6f0c5",
       "name": "check if table exists",
@@ -68,7 +68,7 @@
       "typeVersion": 2.3,
       "position": [
         -224,
-        336
+        304
       ],
       "id": "325eeb22-78e6-493a-8ae4-3837eeb54759",
       "name": "table exists"
@@ -83,7 +83,7 @@
       "typeVersion": 2.6,
       "position": [
         0,
-        336
+        304
       ],
       "id": "e0c10fc7-489c-4c99-a5a0-88f438c3df09",
       "name": "create",
@@ -92,7 +92,8 @@
           "id": "ckx5wf1LMqYDiPUG",
           "name": "MTRACK_Postgres"
         }
-      }
+      },
+      "disabled": true
     },
     {
       "parameters": {
@@ -104,7 +105,7 @@
       "typeVersion": 2.1,
       "position": [
         -672,
-        848
+        1456
       ],
       "id": "4a579957-8f80-48c6-b4f0-ea29f9cdd1d5",
       "name": "Webhook",
@@ -131,7 +132,7 @@
       "typeVersion": 2.6,
       "position": [
         -672,
-        112
+        80
       ],
       "id": "a613e326-0321-4cb3-b009-7ad2d8f933d1",
       "name": "select all",
@@ -163,7 +164,7 @@
       "typeVersion": 2.6,
       "position": [
         -672,
-        -112
+        -368
       ],
       "id": "46279c0a-a666-4a73-be3f-6552d757736f",
       "name": "drop table",
@@ -182,7 +183,7 @@
             {
               "id": "6ae8b175-0932-4d7f-a1cc-9461ee8b5a6f",
               "name": "date",
-              "value": "={{ (()=>{ const m = $json.body.date.match(/\\s*(\\d+)\\s+(\\w+)\\s+(\\d+),\\s*(\\d+:\\d+)/); const months = {gen:'01',feb:'02',mar:'03',apr:'04',mag:'05',giu:'06',lug:'07',ago:'08',set:'09',ott:'10',nov:'11',dic:'12'}; return `${m[3]}-${months[m[2].toLowerCase()]}-${m[1].padStart(2,'0')}T${m[4]}:00Z`; })() }}",
+              "value": "={{ (() => {\n  const date = $json.body.date;\n\n  const months = {\n    gen: '01', feb: '02', mar: '03', apr: '04',\n    mag: '05', giu: '06', lug: '07', ago: '08',\n    set: '09', ott: '10', nov: '11', dic: '12',\n    jan: '01', feb: '02', mar: '03', apr: '04',\n    may: '05', jun: '06', jul: '07', aug: '08',\n    sep: '09', oct: '10', nov: '11', dec: '12'\n  };\n\n  // Nuovo formato: 23 Sep 2026 at 8:48 AM\n  let m = date.match(\n    /(\\d+)\\s+(\\w+)\\s+(\\d{4})\\s+at\\s+(\\d+):(\\d+)\\s*(AM|PM)/i\n  );\n\n  if (m) {\n    const day = m[1];\n    const month = months[m[2].toLowerCase()];\n    const year = m[3];\n    let hour = parseInt(m[4], 10);\n    const minute = m[5];\n    const ampm = m[6].toUpperCase();\n\n    if (ampm === 'PM' && hour !== 12) hour += 12;\n    if (ampm === 'AM' && hour === 12) hour = 0;\n\n    return `${year}-${month}-${day.padStart(2, '0')}T${String(hour).padStart(2, '0')}:${minute}:00Z`;\n  }\n\n  // Vecchio formato: 18 set 2026, 19:08\n  m = date.match(\n    /\\s*(\\d+)\\s+(\\w+)\\s+(\\d+),\\s*(\\d+:\\d+)/\n  );\n\n  if (m) {\n    const day = m[1];\n    const month = months[m[2].toLowerCase()];\n    const year = m[3];\n    const time = m[4];\n\n    return `${year}-${month}-${day.padStart(2, '0')}T${time}:00Z`;\n  }\n\n  // Formato non riconosciuto\n  throw new Error(`Formato data non riconosciuto: ${date}`);\n})() }}",
               "type": "string"
             },
             {
@@ -217,7 +218,7 @@
       "typeVersion": 3.4,
       "position": [
         -448,
-        848
+        1456
       ],
       "id": "d8c3da21-4e82-4cbf-b7eb-4cdbe27d84f1",
       "name": "extract info"
@@ -335,7 +336,7 @@
       "typeVersion": 2.6,
       "position": [
         448,
-        560
+        1168
       ],
       "id": "85625521-fc6f-403c-8b8f-ae2ad667627a",
       "name": "insert transaction",
@@ -356,7 +357,7 @@
       "typeVersion": 2.6,
       "position": [
         -224,
-        1016
+        1632
       ],
       "id": "ce4549a9-123b-446c-a03f-572664cd487f",
       "name": "get last limit for the card",
@@ -376,14 +377,14 @@
       "typeVersion": 1,
       "position": [
         -224,
-        1432
+        2048
       ],
       "id": "3b116c72-33bc-4058-8c6e-8c6b8aad8ce8",
       "name": "."
     },
     {
       "parameters": {
-        "chatId": "",
+        "chatId": "538204995",
         "text": "=‼️‼️ *Incongruenza rilevata per Carta {{ $json.card }}*\n\n📊 Ultimo Limite → {{ $json.card_limit }} AED  \n📊 Limite atteso → {{ ($json.card_limit - $json.new_amount).toFixed(2) }} AED  \n📊 Limite attuale → {{ $json.new_limit }} AED  \n\n❗ Differenza → {{ ($json.card_limit - $json.new_amount - $json.new_limit).toFixed(2) }} AED\n\n⚠️ Potrebbe mancare una transazione.\n\nSe vuoi aggiungerla manualmente, rispondi a questo messaggio indicando *data e ora* della transazione mancante  \n(esempio: `2026-02-18 14:35`)",
         "additionalFields": {
           "appendAttribution": false
@@ -393,7 +394,7 @@
       "typeVersion": 1.2,
       "position": [
         224,
-        1016
+        1632
       ],
       "id": "ff72bfa6-37a4-48d6-a881-6e98147a53f8",
       "name": "send alert",
@@ -433,7 +434,7 @@
       "typeVersion": 2.3,
       "position": [
         0,
-        1016
+        1632
       ],
       "id": "19c957ac-2f05-42c0-8406-2a4f7b576a0c",
       "name": "If"
@@ -452,14 +453,14 @@
       "typeVersion": 1.3,
       "position": [
         -672,
-        1336
+        1952
       ],
       "id": "a9f0938b-c0a8-4449-a87a-1eabe733f3a4",
       "name": "Daily Summary"
     },
     {
       "parameters": {
-        "chatId": "",
+        "chatId": "538204995",
         "text": "=💳 *Nuova transazione ricevuta*\n\n🕒 Data: {{$json.created_at}}\n💰 Importo: AED {{$json.amount}}\n💳 Carta: **** {{$json.card}}\n📜 Categoria: {{ $json.primary_cat }}, {{ $json.secondary_cat }}\n\n📊 Limite disponibile: AED {{$json.card_limit}}\n\n✅ Transazione registrata correttamente.",
         "additionalFields": {
           "appendAttribution": false,
@@ -471,7 +472,7 @@
       "typeVersion": 1.2,
       "position": [
         896,
-        680
+        1296
       ],
       "id": "83009497-cee3-4fe9-b99b-0ac79c0b4fd5",
       "name": "send ack",
@@ -493,7 +494,7 @@
       "typeVersion": 2.6,
       "position": [
         -224,
-        1624
+        2240
       ],
       "id": "a5b052bc-308c-4415-b660-0f51682b94a7",
       "name": "get weekly transactions",
@@ -513,7 +514,7 @@
       "typeVersion": 1,
       "position": [
         0,
-        1624
+        2240
       ],
       "id": "c2de3d52-f5a5-495a-bf76-9d96e8301ca4",
       "name": ".."
@@ -526,14 +527,14 @@
       "typeVersion": 2,
       "position": [
         224,
-        1336
+        1952
       ],
       "id": "8da1e7cb-9dfa-4036-a839-44b9a873f410",
       "name": "build daily message"
     },
     {
       "parameters": {
-        "chatId": "",
+        "chatId": "538204995",
         "text": "={{ $json.telegram_text }}",
         "additionalFields": {
           "appendAttribution": false
@@ -543,7 +544,7 @@
       "typeVersion": 1.2,
       "position": [
         448,
-        1624
+        2240
       ],
       "id": "f7e38dbb-1cb8-4437-a276-7d6b5dc085e9",
       "name": "send report",
@@ -570,7 +571,7 @@
       "typeVersion": 1.3,
       "position": [
         -448,
-        1624
+        2240
       ],
       "id": "1313c145-46cf-4c76-a8c1-81020fc62e2e",
       "name": "Weekly Summary"
@@ -591,7 +592,7 @@
       "typeVersion": 1.3,
       "position": [
         -448,
-        1816
+        2432
       ],
       "id": "419fb817-b946-4098-97de-975a48b880c9",
       "name": "Monthly Summary"
@@ -606,7 +607,7 @@
       "typeVersion": 2.6,
       "position": [
         -224,
-        1816
+        2432
       ],
       "id": "197fd164-ff77-4d1b-949c-cb9e1a5a20e6",
       "name": "get monthly transactions",
@@ -627,7 +628,7 @@
       "typeVersion": 2.6,
       "position": [
         -448,
-        1432
+        2048
       ],
       "id": "c92354ef-4488-4233-8352-a7a32a14fecb",
       "name": "get daily transactions",
@@ -647,7 +648,7 @@
       "typeVersion": 1,
       "position": [
         0,
-        1816
+        2432
       ],
       "id": "be074b9f-582c-4fff-98b0-af848397b46f",
       "name": "..."
@@ -660,7 +661,7 @@
       "typeVersion": 2,
       "position": [
         224,
-        1816
+        2432
       ],
       "id": "5b95c7b9-eab5-457f-aca9-1440189f1af9",
       "name": "build monthly message"
@@ -675,7 +676,7 @@
       "typeVersion": 2.6,
       "position": [
         -672,
-        -336
+        -592
       ],
       "id": "9ef5d166-93f1-4c08-bb1a-76626ac6974d",
       "name": "get inconsistencies",
@@ -696,7 +697,7 @@
       "typeVersion": 2.6,
       "position": [
         -224,
-        1240
+        1856
       ],
       "id": "e9b36267-486e-45f4-ab85-7d1797ec9694",
       "name": "get monthly total so far",
@@ -717,7 +718,7 @@
       "typeVersion": 3.2,
       "position": [
         0,
-        1336
+        1952
       ],
       "id": "9949599b-fa4d-4481-9558-121d1909640d",
       "name": "Merge1"
@@ -732,7 +733,7 @@
       "typeVersion": 2.6,
       "position": [
         -224,
-        704
+        1312
       ],
       "id": "ae554142-7a31-47ff-9ece-2752fdc83eea",
       "name": "predict categories",
@@ -753,7 +754,7 @@
       "typeVersion": 3.2,
       "position": [
         672,
-        680
+        1296
       ],
       "id": "68f08718-5f12-4808-807b-3ac24560d663",
       "name": "Merge2"
@@ -768,7 +769,7 @@
       "typeVersion": 2.6,
       "position": [
         448,
-        800
+        1408
       ],
       "id": "f5bc5854-142a-40b1-9c38-f208a3eec19a",
       "name": "Execute a SQL query",
@@ -808,7 +809,7 @@
       "typeVersion": 2.3,
       "position": [
         0,
-        704
+        1312
       ],
       "id": "093b6621-5830-4929-8c01-8108f4cc937d",
       "name": "If1"
@@ -823,7 +824,7 @@
       "typeVersion": 2.6,
       "position": [
         224,
-        680
+        1296
       ],
       "id": "cf2d521c-4f89-4f64-9156-21c92674a866",
       "name": "Execute a SQL query1",
@@ -842,10 +843,414 @@
       "typeVersion": 2,
       "position": [
         224,
-        1624
+        2240
       ],
       "id": "5d2e5cc7-5110-4cfd-b302-6e673714698b",
       "name": "build weekly message"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "=mtrack/final",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -672,
+        944
+      ],
+      "id": "1697ecde-09df-4fbb-8ce1-5b5b7495f5e1",
+      "name": "Webhook1",
+      "webhookId": "1a57c19e-afd8-48aa-afd7-601174111799"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6ae8b175-0932-4d7f-a1cc-9461ee8b5a6f",
+              "name": "date",
+              "value": "={{ (()=>{ const m = $json.body.date.match(/\\s*(\\d+)\\s+(\\w+)\\s+(\\d+),\\s*(\\d+:\\d+)/); const months = {gen:'01',feb:'02',mar:'03',apr:'04',mag:'05',giu:'06',lug:'07',ago:'08',set:'09',ott:'10',nov:'11',dic:'12'}; return `${m[3]}-${months[m[2].toLowerCase()]}-${m[1].padStart(2,'0')}T${m[4]}:00Z`; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "d72a7aa8-0d78-4eb5-9057-b40cf5a2e43f",
+              "name": "amount",
+              "value": "={{ parseFloat($json.body.sms.match(/AED\\s+([\\d,.]+)/)[1].replace(',', '')) }}",
+              "type": "number"
+            },
+            {
+              "id": "a7a3a732-a206-404c-888f-8b5ace3592c9",
+              "name": "card",
+              "value": "={{ $json.body.sms.match(/ending\\s+(\\d+)/)[1] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -448,
+        944
+      ],
+      "id": "f729acff-d124-45b0-94e3-eb79e086aac5",
+      "name": "extract card payment info"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT SUM(amount) AS total_amount, card, {{ $json.amount }} AS expected\nFROM transactions\nWHERE card = '{{ $json.card }}' \nAND created_at >= (\n    CASE\n      WHEN EXTRACT(DAY FROM current_date) >= 3\n        THEN date_trunc('month', current_date) - interval '1 month' + interval '2 days'\n      ELSE\n        date_trunc('month', current_date) - interval '2 months' + interval '2 days'\n    END\n)\nAND created_at < (\n    CASE\n      WHEN EXTRACT(DAY FROM current_date) >= 3\n        THEN date_trunc('month', current_date) + interval '2 days'\n      ELSE\n        date_trunc('month', current_date) - interval '1 month' + interval '2 days'\n    END\n)\nGROUP BY card;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -224,
+        944
+      ],
+      "id": "182eea64-99b4-442a-b98e-e0816537ce73",
+      "name": "get card expected total",
+      "credentials": {
+        "postgres": {
+          "id": "ckx5wf1LMqYDiPUG",
+          "name": "MTRACK_Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "05c1aa69-6d10-4ce3-9ffa-e2111a0b2657",
+              "leftValue": "={{ $json.total_amount.toNumber() }}",
+              "rightValue": "={{ $json.expected.toNumber() }}",
+              "operator": {
+                "type": "number",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        944
+      ],
+      "id": "8184ce9b-3f51-45fc-8364-1237f85e1aed",
+      "name": "if not like expected one"
+    },
+    {
+      "parameters": {
+        "chatId": "538204995",
+        "text": "=‼️‼️ *Incongruenza rilevata. Carta 💳{{ $json.card }}💳*\n\n📊 Valore atteso → {{ $json.total_amount.toNumber().toFixed(2) }} AED  \n📊 Limite attuale → {{ $json.expected.toNumber().toFixed(2) }} AED  \n\n❗ Differenza → {{ ($json.expected.toNumber() - $json.total_amount.toNumber()).toFixed(2) }} AED\n\n⚠️ Allega lo statement bancario per una migliore analisi\n",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        944
+      ],
+      "id": "fe174a9c-d6af-4d09-87c1-b0045c5a01f6",
+      "name": "send alert1",
+      "webhookId": "517d0b1f-eb05-4d94-a4d2-b66bde0bb7af",
+      "credentials": {
+        "telegramApi": {
+          "id": "hdWJ1UIuFuFeBepS",
+          "name": "Mtrack-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "chatId": "538204995"
+      },
+      "type": "CUSTOM.telegramPollTrigger",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        624
+      ],
+      "id": "340e56a8-0748-4abf-8860-f1d01b203d7c",
+      "name": "deep analysis based on statement",
+      "credentials": {
+        "telegramApi": {
+          "id": "hdWJ1UIuFuFeBepS",
+          "name": "Mtrack-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "80310b5a-248e-4071-b07a-a8608cd2ce62",
+              "leftValue": "={{ $json.message.document }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c9b296fc-dbb9-41a5-a1ef-a334887969d3",
+              "leftValue": "={{ $json.message.reply_to_message }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -448,
+        624
+      ],
+      "id": "7d5a5ed2-74af-4473-aa4d-cc4c823e6466",
+      "name": "if statement"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.document.file_id }}",
+        "additionalFields": {
+          "mimeType": "={{ $json.message.document.mime_type }}"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        528
+      ],
+      "id": "aca38142-a6cc-4b9e-80e3-52576e8faf30",
+      "name": "Get a file",
+      "webhookId": "8f9f70f0-cae3-4986-993f-e8da6ead00ed",
+      "credentials": {
+        "telegramApi": {
+          "id": "hdWJ1UIuFuFeBepS",
+          "name": "Mtrack-bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "import re\nimport base64\nimport io\nimport pdfplumber\n\nDATE_RE = re.compile(r\"^\\d{2}/\\d{2}/\\d{4}$\")\nAMOUNT_RE = re.compile(r\"^\\d{1,3}(,\\d{3})*(\\.\\d{2})?(CR)?$\")\n\ndef _line_to_columns(words, width):\n    \"\"\"Assign each word to a column based on the x-position of its centre.\"\"\"\n    left_date, right_date = 0.20 * width, 0.38 * width\n    right_desc = 0.82 * width\n\n    cols = {\"date\": [], \"posting\": [], \"desc\": [], \"amount\": []}\n    for w in words:\n        centre = (w[\"x0\"] + w[\"x1\"]) / 2\n        if centre < left_date:\n            cols[\"date\"].append(w[\"text\"].strip())\n        elif centre < right_date:\n            cols[\"posting\"].append(w[\"text\"].strip())\n        elif centre < right_desc:\n            cols[\"desc\"].append(w[\"text\"].strip())\n        else:\n            cols[\"amount\"].append(w[\"text\"].strip())\n    return cols\n\ndef _group_lines(words, tolerance=3.0):\n    \"\"\"Group words into lines sharing roughly the same vertical position.\"\"\"\n    lines = []\n    for w in sorted(words, key=lambda w: w[\"top\"]):\n        for line in lines:\n            if abs(line[\"top\"] - w[\"top\"]) <= tolerance:\n                line[\"words\"].append(w)\n                line[\"top\"] = (line[\"top\"] + w[\"top\"]) / 2\n                break\n        else:\n            lines.append({\"top\": w[\"top\"], \"words\": [w]})\n    return lines\n\ndef extract_transactions(pdf_file_obj):\n    transactions = []\n    with pdfplumber.open(pdf_file_obj) as pdf:\n        for page in pdf.pages:\n            width = page.width\n            for line in _group_lines(page.extract_words(keep_blank_chars=True)):\n                cols = _line_to_columns(line[\"words\"], width)\n                date = \"\".join(cols[\"date\"])\n\n                if not DATE_RE.match(date):\n                    continue\n\n                posting = \"\".join(cols[\"posting\"])\n                description = \" \".join(cols[\"desc\"]).strip()\n                amount = \"\".join(cols[\"amount\"]).strip()\n\n                # Esclude i rimborsi \"CR\" come da tua logica originale\n                if amount.endswith(\"CR\"):\n                    continue\n\n                transactions.append({\n                    \"transaction_date\": date,\n                    \"posting_date\": posting if DATE_RE.match(posting) else date,\n                    \"description\": description,\n                    \"amount\": float(amount.replace(\",\", \"\")),\n                })\n    return transactions\n\nresult_items = []\n\nfor item in _items:\n    b64_data = item.get(\"json\", {}).get(\"pdf_base64\")\n    \n    if not b64_data:\n        continue\n        \n    # Pulisce la stringa da eventuali spazi o ritorni a capo\n    b64_data = b64_data.strip()\n    \n    # Se n8n ha inserito il prefisso MIME (data:application/pdf;base64,), lo rimuove\n    if \",\" in b64_data:\n        b64_data = b64_data.split(\",\")[1]\n        \n    # Validazione strutturale\n    if not b64_data.startswith(\"JVBER\"):\n        # Se fallisce, stampa a schermo i primi 30 caratteri reali ricevuti per farti capire il problema\n        snippet = b64_data[:30]\n        raise ValueError(f\"Payload non valido. I primi caratteri ricevuti sono: '{snippet}'\")\n        \n    # Decodifica e caricamento nel buffer di memoria\n    pdf_bytes = base64.b64decode(b64_data)\n    pdf_file_obj = io.BytesIO(pdf_bytes)\n    \n    # Esegue l'estrazione\n    transactions = extract_transactions(pdf_file_obj)\n    \n    # Crea un item separato per ogni transazione bancaria trovata\n    for t in transactions:\n        result_items.append({\"json\": t})\n\nreturn result_items"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        528
+      ],
+      "id": "6d454d9c-b323-489d-ac96-902edd8afcee",
+      "name": "Code in Python"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# Loop over input items and add a new field called 'my_new_field' to the JSON of each one\nfor item in _items:\n  item[\"json\"][\"my_new_field\"] = 1\nreturn _items"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        -144
+      ],
+      "id": "a667cf39-c5e2-420b-a3f2-d766692162bc",
+      "name": "Code in Python1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nfor (let i = 0; i < items.length; i++) {\n    if (items[i].binary) {\n        // Prende la prima chiave binaria disponibile (es. \"document\", \"data\")\n        const binaryKey = Object.keys(items[i].binary)[0];\n        \n        // n8n Helper: estrae fisicamente il file dal disco (filesystem-v2) e lo carica in un buffer\n        const binaryBuffer = await this.helpers.getBinaryDataBuffer(i, binaryKey);\n        \n        // Converte il buffer in una vera stringa Base64 e la inietta nel JSON per il nodo Python\n        items[i].json.pdf_base64 = binaryBuffer.toString('base64');\n    }\n}\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        528
+      ],
+      "id": "18375b73-6494-4d1a-b15c-599501af3ca5",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT extract_merchant_name(description), amount, created_at\nFROM transactions\nWHERE card = '{{ $json.card }}' AND created_at >= (\n    CASE\n      WHEN EXTRACT(DAY FROM current_date) >= 3\n        THEN date_trunc('month', current_date) - interval '1 month' + interval '2 days'\n      ELSE\n        date_trunc('month', current_date) - interval '2 months' + interval '2 days'\n    END\n)\nAND created_at < (\n    CASE\n      WHEN EXTRACT(DAY FROM current_date) >= 3\n        THEN date_trunc('month', current_date) + interval '2 days'\n      ELSE\n        date_trunc('month', current_date) - interval '1 month' + interval '2 days'\n    END\n)\nORDER BY created_at",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        224,
+        720
+      ],
+      "id": "a9b2ba00-a981-4c46-9ecf-b2d92bf2b435",
+      "name": "Execute a SQL query2",
+      "credentials": {
+        "postgres": {
+          "id": "ckx5wf1LMqYDiPUG",
+          "name": "MTRACK_Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a30a8142-4bc7-4cf8-87f5-d18a6e5f822d",
+              "name": "card",
+              "value": "={{ $json.message.reply_to_message.text.match(/💳(\\d+)💳/)[1] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        720
+      ],
+      "id": "e31ff804-2ce2-4977-a67e-29e572167613",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "statement",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        448,
+        528
+      ],
+      "id": "8ddd0cb3-e963-4d48-8266-8d7a202b0133",
+      "name": "Aggregate1"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "postgres",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        448,
+        720
+      ],
+      "id": "e40d76e1-4097-4154-9fae-0c4ed69ed830",
+      "name": "Aggregate2"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        624
+      ],
+      "id": "e7732f12-cd50-44d5-854b-b4b1383b0d05",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "from datetime import datetime, date\nfrom difflib import SequenceMatcher\nimport re\nimport unicodedata\n\n\n# ============================================================\n# CONFIG\n# ============================================================\n\nMAX_DATE_DIFF = 1\n\n# Similarità minima del merchant per considerare due transazioni\n# come potenzialmente correlate.\nMIN_MERCHANT_SIMILARITY = 0.55\n\n# Score minimo per accettare un'associazione.\nMIN_MATCH_SCORE = 55\n\n\n# ============================================================\n# HELPERS\n# ============================================================\n\ndef normalize_text(value):\n    \"\"\"\n    Normalizza una descrizione per il confronto fuzzy.\n    \"\"\"\n    if not value:\n        return \"\"\n\n    value = str(value).lower()\n\n    # Rimuove accenti\n    value = unicodedata.normalize(\"NFKD\", value)\n    value = \"\".join(\n        c for c in value\n        if not unicodedata.combining(c)\n    )\n\n    # Separazione di caratteri tipo -, /, ,\n    value = re.sub(r\"[^a-z0-9]+\", \" \", value)\n\n    # Rimuove spazi multipli\n    value = re.sub(r\"\\s+\", \" \", value).strip()\n\n    return value\n\n\ndef merchant_similarity(a, b):\n    \"\"\"\n    Similarità fuzzy tra due merchant.\n    \"\"\"\n    a = normalize_text(a)\n    b = normalize_text(b)\n\n    if not a or not b:\n        return 0.0\n\n    if a == b:\n        return 1.0\n\n    # Similarità stringa completa\n    sequence_score = SequenceMatcher(None, a, b).ratio()\n\n    # Similarità basata sui token.\n    # Utile quando l'ordine o la punteggiatura cambiano.\n    a_tokens = set(a.split())\n    b_tokens = set(b.split())\n\n    if a_tokens and b_tokens:\n        intersection = len(a_tokens & b_tokens)\n        union = len(a_tokens | b_tokens)\n        token_score = intersection / union if union else 0.0\n    else:\n        token_score = 0.0\n\n    return max(sequence_score, token_score)\n\n\ndef parse_statement_date(value):\n    \"\"\"\n    Statement:\n        04/08/2026\n    \"\"\"\n    return datetime.strptime(\n        value,\n        \"%d/%m/%Y\"\n    ).date()\n\n\ndef parse_postgres_date(value):\n    \"\"\"\n    PostgreSQL:\n        2026-08-04T18:13:00.000Z\n    \"\"\"\n    return datetime.fromisoformat(\n        value.replace(\"Z\", \"+00:00\")\n    ).date()\n\n\ndef amount(value):\n    return round(float(value), 2)\n\n\ndef date_score(days):\n    \"\"\"\n    Score della distanza temporale.\n    \"\"\"\n    if days == 0:\n        return 60\n\n    if days == 1:\n        return 40\n\n    if days == 2:\n        return 20\n\n    return 0\n\n\n# ============================================================\n# INPUT N8N\n# ============================================================\n\ninput_items = _items\n\nif not input_items:\n    return []\n\n\ndata = input_items[0][\"json\"]\n\nstatements = data.get(\"statement\", [])\npostgres = data.get(\"postgres\", [])\n\n\n# ============================================================\n# PREPARAZIONE\n# ============================================================\n\nstatement_transactions = []\n\nfor index, transaction in enumerate(statements):\n    transaction_date = parse_statement_date(transaction[\"transaction_date\"])\n\n    # Lo statement considera il periodo dal giorno 3 in poi\n    if transaction_date.day < 3:\n        continue\n\n    statement_transactions.append({\n        \"index\": index,\n        \"transaction\": transaction,\n        \"date\": parse_statement_date(\n            transaction[\"transaction_date\"]\n        ),\n        \"amount\": amount(\n            transaction[\"amount\"]\n        ),\n        \"merchant\": normalize_text(\n            transaction.get(\"description\", \"\")\n        ),\n    })\n\n\npostgres_transactions = []\n\nfor index, transaction in enumerate(postgres):\n\n    postgres_transactions.append({\n        \"index\": index,\n        \"transaction\": transaction,\n        \"date\": parse_postgres_date(\n            transaction[\"created_at\"]\n        ),\n        \"amount\": amount(\n            transaction[\"amount\"]\n        ),\n        \"merchant\": normalize_text(\n            transaction.get(\"extract_merchant_name\", \"\")\n        ),\n    })\n\n\n# ============================================================\n# GENERAZIONE CANDIDATI\n# ============================================================\n\ncandidates = []\n\nfor s in statement_transactions:\n\n    for p in postgres_transactions:\n\n        days_difference = abs(\n            (s[\"date\"] - p[\"date\"]).days\n        )\n\n        # Fuori dalla finestra temporale:\n        # non consideriamo il record come candidato.\n        if days_difference > MAX_DATE_DIFF:\n            continue\n\n        merchant_score = merchant_similarity(\n            s[\"merchant\"],\n            p[\"merchant\"]\n        )\n\n        if merchant_score < MIN_MERCHANT_SIMILARITY:\n            continue\n\n        # --------------------------------------------\n        # SCORE DATA\n        # --------------------------------------------\n\n        score = date_score(days_difference)\n\n        # --------------------------------------------\n        # SCORE MERCHANT\n        # --------------------------------------------\n\n        score += merchant_score * 40\n\n        # --------------------------------------------\n        # SCORE IMPORTO\n        # --------------------------------------------\n\n        amounts_match = (\n            s[\"amount\"] == p[\"amount\"]\n        )\n\n        if amounts_match:\n            score += 60\n\n        # --------------------------------------------\n        # DIFFERENZA IMPORTO\n        # --------------------------------------------\n\n        amount_difference = round(\n            s[\"amount\"] - p[\"amount\"],\n            2\n        )\n\n        candidates.append({\n            \"statement_index\": s[\"index\"],\n            \"postgres_index\": p[\"index\"],\n            \"score\": score,\n            \"merchant_score\": merchant_score,\n            \"days_difference\": days_difference,\n            \"amounts_match\": amounts_match,\n            \"amount_difference\": amount_difference,\n        })\n\n\n# ============================================================\n# MATCHING ONE-TO-ONE\n# ============================================================\n\n# Ordiniamo tutti i possibili match dal più forte al più debole.\n#\n# Questo è importante nel caso:\n#\n# Carrefour 10.50 - 04/08\n# Carrefour 10.50 - 06/08\n#\n# PostgreSQL:\n# Carrefour 10.50 - 06/08\n#\n# Il match del 06/08 verrà assegnato per primo.\n#\ncandidates.sort(\n    key=lambda x: (\n        x[\"score\"],\n        x[\"amounts_match\"],\n        -x[\"days_difference\"],\n        x[\"merchant_score\"],\n    ),\n    reverse=True\n)\n\n\nmatched_statements = {}\nmatched_postgres = set()\n\nfor candidate in candidates:\n\n    s_index = candidate[\"statement_index\"]\n    p_index = candidate[\"postgres_index\"]\n\n    # Una transazione statement può avere un solo match.\n    if s_index in matched_statements:\n        continue\n\n    # Una transazione postgres può essere utilizzata una sola volta.\n    if p_index in matched_postgres:\n        continue\n\n    # Score troppo basso -> non è un match affidabile.\n    if candidate[\"score\"] < MIN_MATCH_SCORE:\n        continue\n\n    matched_statements[s_index] = candidate\n    matched_postgres.add(p_index)\n\n\n# ============================================================\n# COSTRUZIONE RISULTATO\n# ============================================================\n\nanomalies = []\n\nfor s in statement_transactions:\n\n    s_index = s[\"index\"]\n    statement = s[\"transaction\"]\n\n    match = matched_statements.get(s_index)\n\n    # --------------------------------------------------------\n    # NESSUN MATCH\n    # --------------------------------------------------------\n\n    if match is None:\n\n        anomalies.append({\n            \"type\": \"NOT_TRACKED\",\n\n            \"transaction_date\": statement[\"transaction_date\"],\n            \"posting_date\": statement.get(\"posting_date\"),\n\n            \"merchant\": statement.get(\"description\"),\n            \"statement_amount\": s[\"amount\"],\n\n            \"tracked_amount\": None,\n            \"difference\": None,\n\n            \"match_score\": None,\n        })\n\n        continue\n\n    # --------------------------------------------------------\n    # MATCH TROVATO\n    # --------------------------------------------------------\n\n    p = postgres_transactions[\n        match[\"postgres_index\"]\n    ]\n\n    postgres_transaction = p[\"transaction\"]\n\n    # --------------------------------------------------------\n    # IMPORTO CORRETTO\n    #\n    # Match accertato -> non restituiamo nulla.\n    # --------------------------------------------------------\n\n    if match[\"amounts_match\"]:\n        continue\n\n    # --------------------------------------------------------\n    # IMPORTO DIFFERENTE\n    #\n    # Abbiamo trovato la transazione corrispondente,\n    # ma il valore registrato è diverso.\n    # --------------------------------------------------------\n\n    anomalies.append({\n        \"type\": \"AMOUNT_MISMATCH\",\n\n        \"transaction_date\": statement[\"transaction_date\"],\n        \"posting_date\": statement.get(\"posting_date\"),\n\n        \"merchant\": statement.get(\"description\"),\n\n        \"statement_amount\": s[\"amount\"],\n\n        \"tracked_amount\": p[\"amount\"],\n\n        \"difference\": match[\"amount_difference\"],\n\n        \"tracked_merchant\": postgres_transaction.get(\n            \"extract_merchant_name\"\n        ),\n\n        \"tracked_created_at\": postgres_transaction.get(\n            \"created_at\"\n        ),\n\n        \"match_score\": round(\n            match[\"score\"],\n            2\n        ),\n\n        \"merchant_similarity\": round(\n            match[\"merchant_score\"],\n            3\n        ),\n\n        \"date_difference_days\": match[\n            \"days_difference\"\n        ],\n    })\n\n\n# ============================================================\n# OUTPUT N8N\n# ============================================================\n\nreturn [\n    {\n        \"json\": {\n            \"anomalies\": anomalies,\n            \"count\": len(anomalies),\n        }\n    }\n]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        624
+      ],
+      "id": "3bd251c9-336b-46fa-ab7c-66b910e58c9f",
+      "name": "Code in Python2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\nconst anomalies = data.anomalies ?? [];\n\nif (anomalies.length === 0) {\n  return [{\n    json: {\n      message: `✅ Statement verificato\n\nTutte le transazioni risultano correttamente tracciate.`\n    }\n  }];\n}\n\nconst notTracked = anomalies.filter(\n  a => a.type === 'NOT_TRACKED'\n);\n\nconst amountMismatch = anomalies.filter(\n  a => a.type === 'AMOUNT_MISMATCH'\n);\n\nlet message = `⚠️ Incongruenze rilevate\\n`;\n\n\n// ============================================================\n// TRANSAZIONI NON TRACCIATE\n// ============================================================\n\nif (notTracked.length > 0) {\n\n  message += `\\n🔴 Spese non tracciate (${notTracked.length})\\n`;\n\n  for (const item of notTracked) {\n\n    message += `\\n📅 ${item.transaction_date}`;\n    message += `\\n🏪 ${item.merchant}`;\n    message += `\\n💰 ${item.statement_amount.toFixed(2)} AED\\n`;\n  }\n}\n\n\n// ============================================================\n// IMPORTI DIFFERENTI\n// ============================================================\n\nif (amountMismatch.length > 0) {\n\n  message += `\\n🟠 Importi differenti (${amountMismatch.length})\\n`;\n\n  for (const item of amountMismatch) {\n\n    message += `\\n📅 ${item.transaction_date}`;\n    message += `\\n🏪 ${item.merchant}`;\n    message += `\\n📊 Statement → ${item.statement_amount.toFixed(2)} AED`;\n    message += `\\n📊 Tracciato → ${item.tracked_amount.toFixed(2)} AED`;\n    message += `\\n❗ Differenza → ${Math.abs(item.difference).toFixed(2)} AED\\n`;\n  }\n}\n\n\n// ============================================================\n// RIEPILOGO\n// ============================================================\n\nmessage += `\\n━━━━━━━━━━━━━━━━━━`;\nmessage += `\\n📋 Totale anomalie: ${anomalies.length}`;\n\nif (notTracked.length > 0) {\n  message += `\\n🔴 Non tracciate: ${notTracked.length}`;\n}\n\nif (amountMismatch.length > 0) {\n  message += `\\n🟠 Importi differenti: ${amountMismatch.length}`;\n}\n\nreturn [{\n  json: {\n    message\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        624
+      ],
+      "id": "1ff7107c-0c28-4a25-bd7e-393b6f8b46ca",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "chatId": "538204995",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        624
+      ],
+      "id": "4683d052-a563-4938-a410-085efa6d9674",
+      "name": "send alert2",
+      "webhookId": "517d0b1f-eb05-4d94-a4d2-b66bde0bb7af",
+      "credentials": {
+        "telegramApi": {
+          "id": "hdWJ1UIuFuFeBepS",
+          "name": "Mtrack-bot"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -1175,6 +1580,188 @@
           }
         ]
       ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "extract card payment info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extract card payment info": {
+      "main": [
+        [
+          {
+            "node": "get card expected total",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get card expected total": {
+      "main": [
+        [
+          {
+            "node": "if not like expected one",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "if not like expected one": {
+      "main": [
+        [
+          {
+            "node": "send alert1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "deep analysis based on statement": {
+      "main": [
+        [
+          {
+            "node": "if statement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "if statement": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in Python",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in Python": {
+      "main": [
+        [
+          {
+            "node": "Aggregate1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query2": {
+      "main": [
+        [
+          {
+            "node": "Aggregate2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in Python2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in Python2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "send alert2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -1183,7 +1770,7 @@
     "binaryMode": "separate",
     "availableInMCP": false
   },
-  "versionId": "241652df-f2b0-4422-85fc-39bc2bb3d97b",
+  "versionId": "bc4cb4d0-232f-4b9e-907a-8d81ac4e8909",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "9dee3f7e1f21e37827f81b53f114e0a9add17e2051f68706e2bb915dde28e651"
