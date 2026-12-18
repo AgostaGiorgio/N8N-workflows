@@ -31,12 +31,141 @@
     },
     {
       "parameters": {
-        "jsCode": "const databases = ['mtrack', 'myinves', 'incubator', 'cescalab'];\nconst executionId = $execution.id;\nconst timestamp = $now.setZone('Asia/Dubai').toFormat('yyyy-LL-dd_HH-mm-ss');\nconst localDirectory = `/data/shared/backups/${executionId}`;\n\nreturn databases.map((database) => {\n  const jobName = `pg-dump-${database}-${executionId}`\n    .toLowerCase()\n    .replace(/[^a-z0-9-]/g, '-')\n    .replace(/-+/g, '-')\n    .replace(/^-|-$/g, '')\n    .slice(0, 63)\n    .replace(/-$/, '');\n\n  return {\n    json: {\n      database,\n      executionId,\n      timestamp,\n      jobName,\n      localDirectory,\n      localFilePath: `${localDirectory}/${database}.dump`,\n      driveFileName: `${database}_${timestamp}.dump`,\n    },\n  };\n});"
+        "authentication": "oAuth2",
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "query",
+        "queryString": "=name = '{{ $now.setZone('Asia/Dubai').toFormat('yyyy-LL') }}'",
+        "returnAll": false,
+        "limit": 1,
+        "filter": {
+          "driveId": {
+            "__rl": true,
+            "value": "My Drive",
+            "mode": "list",
+            "cachedResultName": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1fqynjYn3LUynaoK7b6n0IZgeiz0xraae",
+            "mode": "list",
+            "cachedResultName": "homelab-backups",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1fqynjYn3LUynaoK7b6n0IZgeiz0xraae"
+          },
+          "whatToSearch": "folders",
+          "includeTrashed": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -3472,
+        1200
+      ],
+      "id": "bc561b31-6f26-41b0-97d7-27c003a3127f",
+      "name": "Find Backup Month Folder",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "pSuT59cbKPjTYXWj",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "backup-month-exists-condition",
+              "leftValue": "={{ $json.id ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -3232,
+        1200
+      ],
+      "id": "ee0435f0-d2f8-4696-80f5-6428861bc476",
+      "name": "Backup Month Exists?"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "folder",
+        "operation": "create",
+        "name": "={{ $now.setZone('Asia/Dubai').toFormat('yyyy-LL') }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1fqynjYn3LUynaoK7b6n0IZgeiz0xraae",
+          "mode": "list",
+          "cachedResultName": "homelab-backups",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1fqynjYn3LUynaoK7b6n0IZgeiz0xraae"
+        },
+        "options": {
+          "simplifyOutput": true
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -2992,
+        1040
+      ],
+      "id": "8d604796-9b47-4c79-8948-838a3723fedd",
+      "name": "Create Backup Month Folder",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "pSuT59cbKPjTYXWj",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "if (!$json.id) {\n  throw new Error('Google Drive did not return a backup month folder ID');\n}\n\nreturn {\n  json: {\n    driveFolderId: $json.id,\n    backupPeriod: $now.setZone('Asia/Dubai').toFormat('yyyy-LL'),\n  },\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -3472,
+        -2752,
+        1200
+      ],
+      "id": "d33acffe-0b25-48e5-a923-771fa872417d",
+      "name": "Capture Backup Month Folder"
+    },
+    {
+      "parameters": {
+        "jsCode": "const databases = ['mtrack', 'myinves', 'incubator', 'cescalab'];\nconst executionId = $execution.id;\nconst timestamp = $now.setZone('Asia/Dubai').toFormat('yyyy-LL-dd_HH-mm-ss');\nconst localDirectory = `/data/shared/backups/${executionId}`;\nconst driveContext = $input.first().json;\nconst backupPeriod = driveContext.backupPeriod;\nconst driveFolderId = driveContext.driveFolderId;\n\nreturn databases.map((database) => {\n  const jobName = `pg-dump-${database}-${executionId}`\n    .toLowerCase()\n    .replace(/[^a-z0-9-]/g, '-')\n    .replace(/-+/g, '-')\n    .replace(/^-|-$/g, '')\n    .slice(0, 63)\n    .replace(/-$/, '');\n\n  return {\n    json: {\n      database,\n      executionId,\n      timestamp,\n      backupPeriod,\n      driveFolderId,\n      jobName,\n      localDirectory,\n      localFilePath: `${localDirectory}/${database}.dump`,\n      driveFileName: `${database}_${timestamp}.dump`,\n    },\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2472,
         1200
       ],
       "id": "6240d710-052c-4e1f-a891-8b811bb5f26c",
@@ -49,7 +178,7 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        -3232,
+        -2232,
         1200
       ],
       "id": "1ba562d3-c318-4af1-8b78-5e3f0dc63c38",
@@ -63,7 +192,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -2992,
+        -1992,
         1360
       ],
       "id": "e4efb74e-8ca7-4efc-b352-6021053f5996",
@@ -99,7 +228,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -2752,
+        -1752,
         1360
       ],
       "id": "d7cf854d-5b75-4320-afb2-db3d9dbd56bf",
@@ -114,7 +243,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -2512,
+        -1512,
         1360
       ],
       "id": "1cf1f0fd-87de-4819-a23e-b8935319f3df",
@@ -127,7 +256,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        -2032,
+        -1032,
         1520
       ],
       "id": "0ae2ba4d-8a15-466e-941e-186f1e3b63f5",
@@ -159,7 +288,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -1792,
+        -792,
         1520
       ],
       "id": "7c62cceb-c69f-4ad6-b742-a327bd0715b5",
@@ -177,7 +306,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1552,
+        -552,
         1520
       ],
       "id": "a5f12c33-ab37-4e0c-8cc1-168e240ac479",
@@ -210,7 +339,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        -1312,
+        -312,
         1520
       ],
       "id": "48f9c3e2-af70-4b32-b373-aa74ceba9fd7",
@@ -243,7 +372,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        -1072,
+        -72,
         1680
       ],
       "id": "9dfeda51-6350-4029-b4d5-aaf92a685868",
@@ -261,7 +390,7 @@
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1.1,
       "position": [
-        -1072,
+        -72,
         1280
       ],
       "id": "a5ab7941-1045-4e32-ab9f-bf245f268663",
@@ -295,7 +424,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        -832,
+        168,
         1280
       ],
       "id": "f944fb54-dea5-49b1-b99f-748b7a51aa71",
@@ -312,10 +441,8 @@
         },
         "folderId": {
           "__rl": true,
-          "value": "1fqynjYn3LUynaoK7b6n0IZgeiz0xraae",
-          "mode": "list",
-          "cachedResultName": "homelab-backups",
-          "cachedResultUrl": "https://drive.google.com/drive/folders/1fqynjYn3LUynaoK7b6n0IZgeiz0xraae"
+          "value": "={{ $('Evaluate Job Status').last().json.driveFolderId }}",
+          "mode": "id"
         },
         "options": {
           "simplifyOutput": true
@@ -324,7 +451,7 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        -592,
+        408,
         1280
       ],
       "id": "f56473df-2e89-46ee-ab8a-84a93a206d54",
@@ -364,7 +491,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        -352,
+        648,
         1280
       ],
       "id": "86c857e5-2af5-4527-b10e-5188e4281a42",
@@ -378,7 +505,7 @@
       "type": "n8n-nodes-base.executeCommand",
       "typeVersion": 1,
       "position": [
-        -112,
+        888,
         1280
       ],
       "id": "5f04d385-d876-4bd6-9c40-a5c17be1cea3",
@@ -388,12 +515,12 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const context = $('Evaluate Job Status').last().json;\nconst upload = $('Upload to Google Drive').last().json;\nconst cleanup = $json;\nconst errorText = (value) => {\n  if (!value) return '';\n  if (typeof value === 'string') return value;\n  return value.message || JSON.stringify(value).slice(0, 4000);\n};\nconst cleanupWarning = errorText(cleanup.error);\n\nreturn {\n  json: {\n    executionId: context.executionId,\n    database: context.database,\n    status: 'success',\n    stage: 'completed',\n    fileName: context.driveFileName,\n    driveFileId: upload.id,\n    jobName: context.jobName,\n    creationWarning: context.jobCreationError,\n    localCleanup: cleanupWarning ? 'warning' : 'ok',\n    cleanupWarning,\n    error: '',\n  },\n};"
+        "jsCode": "const context = $('Evaluate Job Status').last().json;\nconst upload = $('Upload to Google Drive').last().json;\nconst cleanup = $json;\nconst errorText = (value) => {\n  if (!value) return '';\n  if (typeof value === 'string') return value;\n  return value.message || JSON.stringify(value).slice(0, 4000);\n};\nconst cleanupWarning = errorText(cleanup.error);\n\nreturn {\n  json: {\n    executionId: context.executionId,\n    database: context.database,\n    status: 'success',\n    stage: 'completed',\n    fileName: context.driveFileName,\n    driveFileId: upload.id,\n    backupPeriod: context.backupPeriod,\n    driveFolderId: context.driveFolderId,\n    jobName: context.jobName,\n    creationWarning: context.jobCreationError,\n    localCleanup: cleanupWarning ? 'warning' : 'ok',\n    cleanupWarning,\n    error: '',\n  },\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        128,
+        1128,
         1280
       ],
       "id": "91598f6e-6389-49f8-9f99-5fd544bbc2d1",
@@ -407,7 +534,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -832,
+        168,
         1840
       ],
       "id": "09ae9c60-dbca-4572-be2d-b2025dcfb2fc",
@@ -421,7 +548,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -592,
+        408,
         1600
       ],
       "id": "111f67c5-7b0a-41c0-98da-30c31f5584f3",
@@ -435,7 +562,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -112,
+        888,
         1600
       ],
       "id": "78ad09cc-9a61-4659-b2d0-27277243a106",
@@ -448,7 +575,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -2992,
+        -1992,
         960
       ],
       "id": "08fed1ce-7f6f-4a52-96ae-72d25e310e1a",
@@ -737,6 +864,57 @@
       ]
     },
     "Kubernetes token": {
+      "main": [
+        [
+          {
+            "node": "Find Backup Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Backup Month Folder": {
+      "main": [
+        [
+          {
+            "node": "Backup Month Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backup Month Exists?": {
+      "main": [
+        [
+          {
+            "node": "Capture Backup Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Backup Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Backup Month Folder": {
+      "main": [
+        [
+          {
+            "node": "Capture Backup Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Capture Backup Month Folder": {
       "main": [
         [
           {
